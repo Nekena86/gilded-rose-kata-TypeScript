@@ -21,41 +21,56 @@ abstract class QualityItemUpdater implements ItemUpdater {
 
   abstract update(item: Item): void;
 
-  protected increaseQuality(item: Item): void {
-    if (item.quality < QualityItemUpdater.MAX_QUALITY) {
+  protected increaseQuality(item: Item, amount = 1): void {
+    for (let count = 0; count < amount; count += 1) {
+      if (item.quality >= QualityItemUpdater.MAX_QUALITY) {
+        break;
+      }
+
       item.quality += 1;
     }
   }
 
-  protected decreaseQuality(item: Item): void {
-    if (item.quality > QualityItemUpdater.MIN_QUALITY) {
+  protected decreaseQuality(item: Item, amount = 1): void {
+    for (let count = 0; count < amount; count += 1) {
+      if (item.quality <= QualityItemUpdater.MIN_QUALITY) {
+        break;
+      }
+
       item.quality -= 1;
     }
   }
 }
 
-class NormalItemUpdater extends QualityItemUpdater {
+abstract class PerishableItemUpdater extends QualityItemUpdater {
+  constructor(private readonly qualityLossPerDay: number) {
+    super();
+  }
+
   update(item: Item): void {
-    this.decreaseQuality(item);
+    this.decreaseQuality(item, this.qualityLossPerDay);
     item.sellIn -= 1;
 
     if (item.sellIn < QualityItemUpdater.EXPIRED) {
-      this.decreaseQuality(item);
+      this.decreaseQuality(item, this.qualityLossPerDay);
     }
   }
 }
 
-class ConjuredItemUpdater extends QualityItemUpdater {
+class NormalItemUpdater extends PerishableItemUpdater {
+  constructor() {
+    super(1);
+  }
+}
+
+class ConjuredItemUpdater extends PerishableItemUpdater {
+  constructor() {
+    super(2);
+  }
+
   update(item: Item): void {
     item.quality = Math.max(QualityItemUpdater.MIN_QUALITY, item.quality);
-    this.decreaseQuality(item);
-    this.decreaseQuality(item);
-    item.sellIn -= 1;
-
-    if (item.sellIn < QualityItemUpdater.EXPIRED) {
-      this.decreaseQuality(item);
-      this.decreaseQuality(item);
-    }
+    super.update(item);
   }
 }
 
@@ -75,16 +90,16 @@ class BackstagePassUpdater extends QualityItemUpdater {
   private static readonly SELL_IN_NEAR_CONCERT = 6;
 
   update(item: Item): void {
-    this.increaseQuality(item);
-
+    let qualityIncrease = 1;
     if (item.sellIn < BackstagePassUpdater.SELL_IN_THRESHOLD) {
-      this.increaseQuality(item);
+      qualityIncrease += 1;
     }
 
     if (item.sellIn < BackstagePassUpdater.SELL_IN_NEAR_CONCERT) {
-      this.increaseQuality(item);
+      qualityIncrease += 1;
     }
 
+    this.increaseQuality(item, qualityIncrease);
     item.sellIn -= 1;
 
     if (item.sellIn < QualityItemUpdater.EXPIRED) {
@@ -103,16 +118,15 @@ export class GildedRose {
   private static readonly BACKSTAGE_PASSES = 'Backstage passes to a TAFKAL80ETC concert';
   private static readonly SULFURAS = 'Sulfuras, Hand of Ragnaros';
   private static readonly CONJURED_PREFIX = 'Conjured ';
-
-  items: Array<Item>;
-
-  private readonly normalUpdater = new NormalItemUpdater();
-  private readonly conjuredUpdater = new ConjuredItemUpdater();
-  private readonly updaters = new Map<string, ItemUpdater>([
+  private static readonly NORMAL_UPDATER = new NormalItemUpdater();
+  private static readonly CONJURED_UPDATER = new ConjuredItemUpdater();
+  private static readonly SPECIAL_UPDATERS = new Map<string, ItemUpdater>([
     [GildedRose.AGED_BRIE, new AgedBrieUpdater()],
     [GildedRose.BACKSTAGE_PASSES, new BackstagePassUpdater()],
     [GildedRose.SULFURAS, new SulfurasUpdater()],
   ]);
+
+  items: Array<Item>;
 
   constructor(items = [] as Array<Item>) {
     this.items = items;
@@ -121,10 +135,10 @@ export class GildedRose {
   updateQuality(): Array<Item> {
     for (const item of this.items) {
       const updater =
-        this.updaters.get(item.name) ??
+        GildedRose.SPECIAL_UPDATERS.get(item.name) ??
         (item.name.startsWith(GildedRose.CONJURED_PREFIX)
-          ? this.conjuredUpdater
-          : this.normalUpdater);
+          ? GildedRose.CONJURED_UPDATER
+          : GildedRose.NORMAL_UPDATER);
       updater.update(item);
     }
 
