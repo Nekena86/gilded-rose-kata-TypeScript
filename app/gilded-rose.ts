@@ -45,6 +45,20 @@ class NormalItemUpdater extends QualityItemUpdater {
   }
 }
 
+class ConjuredItemUpdater extends QualityItemUpdater {
+  update(item: Item): void {
+    item.quality = Math.max(QualityItemUpdater.MIN_QUALITY, item.quality);
+    this.decreaseQuality(item);
+    this.decreaseQuality(item);
+    item.sellIn -= 1;
+
+    if (item.sellIn < QualityItemUpdater.EXPIRED) {
+      this.decreaseQuality(item);
+      this.decreaseQuality(item);
+    }
+  }
+}
+
 class AgedBrieUpdater extends QualityItemUpdater {
   update(item: Item): void {
     this.increaseQuality(item);
@@ -88,10 +102,12 @@ export class GildedRose {
   private static readonly AGED_BRIE = 'Aged Brie';
   private static readonly BACKSTAGE_PASSES = 'Backstage passes to a TAFKAL80ETC concert';
   private static readonly SULFURAS = 'Sulfuras, Hand of Ragnaros';
+  private static readonly CONJURED_PREFIX = 'Conjured ';
 
   items: Array<Item>;
 
   private readonly normalUpdater = new NormalItemUpdater();
+  private readonly conjuredUpdater = new ConjuredItemUpdater();
   private readonly updaters = new Map<string, ItemUpdater>([
     [GildedRose.AGED_BRIE, new AgedBrieUpdater()],
     [GildedRose.BACKSTAGE_PASSES, new BackstagePassUpdater()],
@@ -104,7 +120,11 @@ export class GildedRose {
 
   updateQuality(): Array<Item> {
     for (const item of this.items) {
-      const updater = this.updaters.get(item.name) ?? this.normalUpdater;
+      const updater =
+        this.updaters.get(item.name) ??
+        (item.name.startsWith(GildedRose.CONJURED_PREFIX)
+          ? this.conjuredUpdater
+          : this.normalUpdater);
       updater.update(item);
     }
 

@@ -16,6 +16,29 @@ describe('Gilded Rose updateQuality', () => {
     });
   });
 
+  describe('Conjured items', () => {
+    it('decreases quality twice as fast before the sell-by date', () => {
+      expect(updatedItem('Conjured Mana Cake', 10, 20)).toMatchObject({
+        sellIn: 9,
+        quality: 18,
+      });
+    });
+
+    it('decreases quality four times after the sell-by date', () => {
+      expect(updatedItem('Conjured Mana Cake', 0, 20)).toMatchObject({
+        sellIn: -1,
+        quality: 16,
+      });
+    });
+
+    it('does not let quality become negative', () => {
+      expect(updatedItem('Conjured Mana Cake', 0, 1)).toMatchObject({
+        sellIn: -1,
+        quality: 0,
+      });
+    });
+  });
+
   describe('Aged Brie', () => {
     it('increases quality and decreases sellIn before the sell-by date', () => {
       expect(updatedItem('Aged Brie', 1, 10)).toMatchObject({ sellIn: 0, quality: 11 });
